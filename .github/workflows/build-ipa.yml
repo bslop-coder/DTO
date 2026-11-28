@@ -22,6 +22,43 @@ jobs:
           repository: bslop-coder/draw-things-community
           path: draw-things-community
 
+      - name: Checkout pinned s4nnc
+        uses: actions/checkout@v4
+        with:
+          repository: liuliu/s4nnc
+          ref: 9c912b34f8242deeccd5d78fe28a140c0137b2ff
+          path: s4nnc
+
+      - name: Checkout forked ccv
+        uses: actions/checkout@v4
+        with:
+          repository: bslop-coder/ccv
+          ref: dto-ane
+          path: ccv
+
+      - name: Point local Package.swift dependencies to workspace checkouts
+        run: |
+          python3 - <<'PY'
+          import re
+          edits = [
+              ("draw-things-community/Package.swift", [
+                  (r'\.package\(\s*url:\s*"https://github\.com/[^"]+/ccv\.git",\s*revision:\s*"[^"]+"\s*\)', '.package(path: "../ccv")'),
+                  (r'\.package\(\s*url:\s*"https://github\.com/[^"]+/s4nnc\.git",\s*revision:\s*"[^"]+"\s*\)', '.package(path: "../s4nnc")'),
+              ]),
+              ("s4nnc/Package.swift", [
+                  (r'\.package\(\s*url:\s*"https://github\.com/[^"]+/ccv\.git",\s*revision:\s*"[^"]+"\s*\)', '.package(path: "../ccv")'),
+              ]),
+          ]
+          for path, rules in edits:
+              with open(path, "r") as f:
+                  text = f.read()
+              for pat, rep in rules:
+                  text, n = re.subn(pat, rep, text, count=1)
+                  assert n == 1, f"Failed to match {pat} in {path}"
+              with open(path, "w") as f:
+                  f.write(text)
+          PY
+
       - name: Show Xcode version
         run: xcodebuild -version
 
