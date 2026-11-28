@@ -1,0 +1,6 @@
+.DS_Store
+build/
+Payload/
+*.ipa
+*.xcodeproj
+draw-things-community/

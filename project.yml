@@ -1,0 +1,32 @@
+name: DTO
+options:
+  bundleIdPrefix: com.bslop
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  DrawThings:
+    path: ./draw-things-community
+targets:
+  DTO:
+    type: application
+    platform: iOS
+    sources:
+      - path: DTO
+        excludes:
+          - Info.plist
+          - Entitlements.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bslop.dto
+        INFOPLIST_FILE: DTO/Info.plist
+        CODE_SIGN_ENTITLEMENTS: DTO/Entitlements.plist
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+    dependencies:
+      - package: DrawThings
+        product: _MediaGenerationKit
+      - package: DrawThings
+        product: DataModels

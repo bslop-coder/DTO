@@ -1,0 +1,71 @@
+name: Build Unsigned IPA & Release
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-26
+
+    steps:
+      - name: Checkout DTO
+        uses: actions/checkout@v4
+
+      - name: Checkout forked draw-things-community
+        uses: actions/checkout@v4
+        with:
+          repository: bslop-coder/draw-things-community
+          path: draw-things-community
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Resolve SwiftPM dependencies
+        run: xcodebuild -project DTO.xcodeproj -scheme DTO -resolvePackageDependencies
+
+      - name: Build unsigned iOS app
+        run: |
+          xcodebuild \
+            -project DTO.xcodeproj \
+            -scheme DTO \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Embed extended-memory entitlement and package IPA
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/DTO.app"
+          codesign --force --sign - \
+            --entitlements DTO/Entitlements.plist \
+            --preserve-metadata=identifier \
+            "$APP_PATH"
+          codesign -d --entitlements :- "$APP_PATH"
+          rm -rf Payload DTO-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry DTO-unsigned.ipa Payload
+
+      - name: Publish permanent GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          name: "DTO Build #${{ github.run_number }}"
+          files: DTO-unsigned.ipa
+          body: |
+            Unsigned iOS IPA with com.apple.developer.kernel.increased-memory-limit.
