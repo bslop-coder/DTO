@@ -69,7 +69,9 @@ jobs:
         run: xcodegen generate
 
       - name: Resolve SwiftPM dependencies
-        run: xcodebuild -project DTO.xcodeproj -scheme DTO -resolvePackageDependencies
+        run: |
+          xcodebuild -project DTO.xcodeproj -scheme DTO -derivedDataPath build -resolvePackageDependencies || true
+          xcodebuild -project DTO.xcodeproj -scheme DTO -derivedDataPath build -resolvePackageDependencies
 
       - name: Build unsigned iOS app
         run: |
