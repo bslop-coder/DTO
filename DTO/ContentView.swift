@@ -15,6 +15,8 @@ final class BenchmarkViewModel: ObservableObject {
   @Published var aneMode = DeviceCapability.currentAppleNeuralEngineMode()
   @Published var status = "Idle"
   @Published var logs: [String] = []
+  @Published var mfaLogs: [String] = []
+  private var seenMfa = Set<String>()
   @Published var outputImage: UIImage?
   @Published var isRunning = false
   @Published var availableMemGB: Double = 0
@@ -23,6 +25,17 @@ final class BenchmarkViewModel: ObservableObject {
   private var runTask: Task<Void, Never>?
   private var lastStage = ""
   private var stageStart: CFAbsoluteTime = 0
+
+  init() {
+    StderrCapture.shared.onLine = { [weak self] line in
+      Task { @MainActor in
+        guard let self else { return }
+        if self.mfaLogs.count < 80 && self.seenMfa.insert(line).inserted {
+          self.mfaLogs.append(line)
+        }
+      }
+    }
+  }
 
   var modelsDir: URL {
     let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -72,6 +85,8 @@ final class BenchmarkViewModel: ObservableObject {
     guard !isRunning else { return }
     isRunning = true
     logs.removeAll()
+    mfaLogs.removeAll()
+    seenMfa.removeAll()
     outputImage = nil
     lastStage = "init"
     stageStart = CFAbsoluteTimeGetCurrent()
@@ -223,6 +238,14 @@ struct ContentView: View {
         Section("Timing Logs — \(vm.status)") {
           ForEach(vm.logs, id: \.self) { line in
             Text(line).font(.caption.monospaced())
+          }
+        }
+
+        if !vm.mfaLogs.isEmpty {
+          Section("ANE / MFA Diagnostics") {
+            ForEach(vm.mfaLogs, id: \.self) { line in
+              Text(line).font(.caption2.monospaced())
+            }
           }
         }
 
