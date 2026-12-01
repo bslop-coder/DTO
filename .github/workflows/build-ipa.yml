@@ -36,6 +36,9 @@ jobs:
           ref: dto-ane
           path: ccv
 
+      - name: Enable DTO Metal logging flag in ccv
+        run: touch ccv/.dto_enable_metal_logging
+
       - name: Point local Package.swift dependencies to workspace checkouts
         run: |
           python3 - <<'PY'

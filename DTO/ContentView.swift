@@ -1,3 +1,4 @@
+import Darwin
 import DataModels
 import SwiftUI
 import UIKit
@@ -13,6 +14,7 @@ final class BenchmarkViewModel: ObservableObject {
   @Published var steps = 8
   @Published var guidanceScale: Float = 1.0
   @Published var aneMode = DeviceCapability.currentAppleNeuralEngineMode()
+  @Published var diagnosticLevel2NextRun = false
   @Published var status = "Idle"
   @Published var logs: [String] = []
   @Published var mfaLogs: [String] = []
@@ -30,7 +32,7 @@ final class BenchmarkViewModel: ObservableObject {
     StderrCapture.shared.onLine = { [weak self] line in
       Task { @MainActor in
         guard let self else { return }
-        if self.mfaLogs.count < 80 && self.seenMfa.insert(line).inserted {
+        if self.mfaLogs.count < 120 && self.seenMfa.insert(line).inserted {
           self.mfaLogs.append(line)
         }
       }
@@ -90,6 +92,9 @@ final class BenchmarkViewModel: ObservableObject {
     outputImage = nil
     lastStage = "init"
     stageStart = CFAbsoluteTimeGetCurrent()
+    let useLevel2 = diagnosticLevel2NextRun
+    setenv("CCV_METAL_LOG_LEVEL", useLevel2 ? "2" : "1", 1)
+    StderrCapture.shared.reset()
     DeviceCapability.setAppleNeuralEngineMode(aneMode)
     MediaGenerationEnvironment.default.externalUrls = [modelsDir]
 
@@ -113,7 +118,7 @@ final class BenchmarkViewModel: ObservableObject {
 
       let memGB = Double(DeviceCapability.availableMemory) / 1_073_741_824.0
       let modeVal = DeviceCapability.currentAppleNeuralEngineMode()
-      appendLog(String(format: "Available RAM: %.2f GiB | ANE mode: %d", memGB, modeVal))
+      appendLog(String(format: "Available RAM: %.2f GiB | ANE mode: %d | Log level: %d", memGB, modeVal, useLevel2 ? 2 : 1))
 
       do {
         appendLog("Ensuring model files in Documents/Models...")
@@ -158,17 +163,21 @@ final class BenchmarkViewModel: ObservableObject {
         try results.first?.write(to: outURL, type: .png)
         let img = UIImage(contentsOfFile: outURL.path)
         let total = CFAbsoluteTimeGetCurrent() - t0
+        setenv("CCV_METAL_LOG_LEVEL", "1", 1)
         await MainActor.run {
           self?.outputImage = img
           self?.status = String(format: "Done in %.2fs", total)
           self?.logs.append(String(format: "TOTAL: %.2fs", total))
+          self?.diagnosticLevel2NextRun = false
           self?.isRunning = false
           self?.refreshInfo()
         }
       } catch {
+        setenv("CCV_METAL_LOG_LEVEL", "1", 1)
         await MainActor.run {
           self?.status = "Error: \(error.localizedDescription)"
           self?.logs.append("ERROR: \(error)")
+          self?.diagnosticLevel2NextRun = false
           self?.isRunning = false
         }
       }
@@ -177,6 +186,8 @@ final class BenchmarkViewModel: ObservableObject {
 
   func cancel() {
     runTask?.cancel()
+    setenv("CCV_METAL_LOG_LEVEL", "1", 1)
+    diagnosticLevel2NextRun = false
     isRunning = false
     status = "Cancelled"
   }
@@ -229,6 +240,8 @@ struct ContentView: View {
               .multilineTextAlignment(.trailing)
               .frame(width: 70)
           }
+          Toggle("Diagnostic Log Level 2 (1 Run)", isOn: $vm.diagnosticLevel2NextRun)
+            .disabled(vm.isRunning)
           Button(vm.isRunning ? "Cancel" : "Run Benchmark") {
             vm.isRunning ? vm.cancel() : vm.start()
           }
