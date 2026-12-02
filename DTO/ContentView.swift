@@ -56,6 +56,7 @@ final class BenchmarkViewModel: ObservableObject {
   func setANEMode(_ mode: Int) {
     DeviceCapability.setAppleNeuralEngineMode(mode)
     aneMode = DeviceCapability.currentAppleNeuralEngineMode()
+    setenv("DTO_ANE_MODE", "\(aneMode)", 1)
   }
 
   private func recordState(_ state: MediaGenerationPipeline.State, at now: CFAbsoluteTime, startTime: CFAbsoluteTime) {
@@ -94,6 +95,7 @@ final class BenchmarkViewModel: ObservableObject {
     stageStart = CFAbsoluteTimeGetCurrent()
     let useLevel2 = diagnosticLevel2NextRun
     setenv("CCV_METAL_LOG_LEVEL", useLevel2 ? "2" : "1", 1)
+    setenv("DTO_ANE_MODE", "\(aneMode)", 1)
     StderrCapture.shared.reset()
     DeviceCapability.setAppleNeuralEngineMode(aneMode)
     MediaGenerationEnvironment.default.externalUrls = [modelsDir]
